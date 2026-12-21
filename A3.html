@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Littlearth Group | Walk-Through WebAR Resort Portals</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --teal-deep: #06181b;
+      --gold: #d4af37;
+      --gold-light: #f6e29c;
+      --cyan: #38f2e6;
+      --ivory: #f4efe6;
+      --glass: rgba(6, 24, 27, 0.78);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, #102a2e 0%, #041012 100%);
+      font-family: 'Montserrat', sans-serif;
+      color: var(--ivory);
+    }
+
+    /* Live Rear Camera Feed */
+    #cameraFeed {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    /* Portal AR Canvas */
+    #portalCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 3;
+      touch-action: none;
+    }
+
+    /* Top Brand HUD */
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      text-align: center;
+      width: 92%;
+      max-width: 520px;
+      pointer-events: none;
+    }
+
+    .top-hud h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(0.95rem, 2.6vw, 1.4rem);
+      letter-spacing: 0.22em;
+      color: var(--gold-light);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    .top-hud p {
+      font-size: 0.66rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(244, 239, 230, 0.85);
+      margin-top: 3px;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Destination Switcher Pills */
+    .resort-switcher {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 11;
+      display: flex;
+      gap: 6px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      backdrop-filter: blur(10px);
+      padding: 5px 6px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .resort-pill {
+      background: transparent;
+      border: 1px solid transparent;
+      color: rgba(244, 239, 230, 0.78);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.25s ease;
+    }
+
+    .resort-pill.active {
+      background: linear-gradient(135deg, #d4af37, #a67f1d);
+      color: #06181b;
+      font-weight: 700;
+    }
+
+    /* Floating Resort Info & Book CTA Card */
+    .floating-cta {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 11;
+      width: 90%;
+      max-width: 420px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      backdrop-filter: blur(12px);
+      padding: 13px 16px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    .cta-info h3 {
+      font-family: 'Cinzel', serif;
+      font-size: 0.92rem;
+      color: var(--gold-light);
+      margin-bottom: 2px;
+    }
+
+    .cta-info p {
+      font-size: 0.68rem;
+      color: rgba(244, 239, 230, 0.8);
+      line-height: 1.35;
+    }
+
+    .cta-price {
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    /* Bottom Action Bar */
+    .bottom-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      backdrop-filter: blur(14px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    .btn {
+      font-family: 'Cinzel', serif;
+      background: linear-gradient(135deg, #d4af37, #a67f1d);
+      color: #06181b;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 16px rgba(212, 175, 55, 0.55);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--gold-light);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0.04em;
+    }
+
+    /* Intro Splash */
+    #introOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at center, #113c42 0%, #051417 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      transition: opacity 0.45s ease;
+    }
+
+    .arch-emblem {
+      width: 78px;
+      height: 92px;
+      margin-bottom: 16px;
+      animation: floatArch 3.5s ease-in-out infinite;
+    }
+
+    @keyframes floatArch {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+
+    #introOverlay .eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.25em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    #introOverlay h2 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.45rem, 4vw, 2.2rem);
+      color: var(--gold-light);
+      letter-spacing: 0.16em;
+      margin-bottom: 14px;
+    }
+
+    #introOverlay p {
+      max-width: 440px;
+      font-size: 0.86rem;
+      line-height: 1.65;
+      color: rgba(244, 239, 230, 0.85);
+      margin-bottom: 26px;
+    }
+
+    /* VIP Booking Modal */
+    #bookingModal {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgba(4, 15, 17, 0.84);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-card {
+      background: linear-gradient(160deg, rgba(16, 54, 59, 0.96), rgba(6, 22, 25, 0.98));
+      border: 1px solid rgba(212, 175, 55, 0.6);
+      border-radius: 20px;
+      padding: 26px 22px;
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-badge {
+      display: inline-block;
+      font-size: 0.64rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      border: 1px solid rgba(56, 242, 230, 0.45);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .modal-card h3 {
+      font-family: 'Cinzel', serif;
+      font-size: 1.35rem;
+      color: var(--gold-light);
+      margin-bottom: 6px;
+    }
+
+    .modal-card p {
+      font-size: 0.78rem;
+      color: rgba(244, 239, 230, 0.82);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .form-field {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      color: var(--ivory);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.8rem;
+      margin-bottom: 10px;
+      outline: none;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    #toast {
+      position: fixed;
+      top: 120px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 40;
+      background: rgba(16, 62, 54, 0.96);
+      border: 1px solid #4ade80;
+      color: #dcfce7;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.35s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Intro Splash -->
+  <div id="introOverlay">
+    <svg class="arch-emblem" viewBox="0 0 80 96" fill="none">
+      <path d="M12 88 V40 C12 20 24 8 40 8 C56 8 68 20 68 40 V88" stroke="#d4af37" stroke-width="2.5" fill="rgba(212,175,55,0.08)"/>
+      <path d="M20 88 V42 C20 26 29 16 40 16 C51 16 60 26 60 42 V88" stroke="#38f2e6" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <line x1="6" y1="88" x2="74" y2="88" stroke="#f6e29c" stroke-width="2"/>
+    </svg>
+    <div class="eyebrow">The Littlearth Group • VIP Experience</div>
+    <h2>RESORT PORTALS</h2>
+    <p>
+      Spawn a life-sized <strong>3D WebAR archway</strong> right beside your table. Peer inside or walk through to preview <strong>Cintacor Island Resort</strong> and <strong>Destiny Farm</strong> in 360°.
+    </p>
+    <button class="btn" id="startBtn">Spawn AR Portal</button>
+  </div>
+
+  <!-- Camera & Portal Canvas -->
+  <video id="cameraFeed" autoplay playsinline muted></video>
+  <canvas id="portalCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div class="top-hud">
+    <h1>THE LITTLEARTH PORTAL</h1>
+    <p id="statusHint">Drag or Tilt Phone to Look Inside • Tap Walk Through</p>
+  </div>
+
+  <!-- Resort Switcher -->
+  <div class="resort-switcher">
+    <button class="resort-pill active" data-resort="cintacor">🏝️ Cintacor Island</button>
+    <button class="resort-pill" data-resort="destiny">🏔️ Destiny Farm</button>
+  </div>
+
+  <!-- Floating Resort Info + Book CTA -->
+  <div class="floating-cta">
+    <div class="cta-info">
+      <h3 id="resortTitle">Cintacor Island Resort</h3>
+      <p id="resortSub">Private 33-acre Arabian Sea Island • Karwar<br><span class="cta-price" id="resortPrice">From ₹18,000 / night • Diner VIP Privilege</span></p>
+    </div>
+    <button class="btn" id="bookBtn">Book Escape</button>
+  </div>
+
+  <!-- Bottom Walk-Through Controls -->
+  <div class="bottom-dock">
+    <button class="btn" id="walkBtn">Walk Through Portal</button>
+    <button class="btn btn-ghost" id="gyroBtn">🧭 Gyro: Off</button>
+  </div>
+
+  <!-- VIP Booking Modal -->
+  <div id="bookingModal">
+    <div class="modal-card">
+      <div class="modal-badge">Exclusive Periodic Table Guest Offer</div>
+      <h3 id="modalResortName">Cintacor Island Resort</h3>
+      <p>Unlock a complimentary sunset experience or farm tour when booking your stay directly from your dinner table.</p>
+      <input type="text" class="form-field" id="guestName" placeholder="Your Name" />
+      <input type="tel" class="form-field" id="guestPhone" placeholder="WhatsApp / Phone Number" />
+      <input type="date" class="form-field" id="guestDate" />
+      <div class="modal-actions">
+        <button class="btn" id="confirmBookBtn">Request VIP Callback</button>
+        <button class="btn btn-ghost" id="closeModalBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">✨ VIP Resort Inquiry sent to Littlearth Concierge!</div>
+
+  <script>
+    // Source shortcut protection
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('keydown', e => {
+      if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['I','J','C'].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === 'U')) {
+        e.preventDefault();
+      }
+    });
+
+    const cameraFeed = document.getElementById('cameraFeed');
+    const canvas = document.getElementById('portalCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const introOverlay = document.getElementById('introOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const statusHint = document.getElementById('statusHint');
+    const walkBtn = document.getElementById('walkBtn');
+    const gyroBtn = document.getElementById('gyroBtn');
+    const bookBtn = document.getElementById('bookBtn');
+
+    const resortTitle = document.getElementById('resortTitle');
+    const resortSub = document.getElementById('resortSub');
+    const modalResortName = document.getElementById('modalResortName');
+    const bookingModal = document.getElementById('bookingModal');
+    const confirmBookBtn = document.getElementById('confirmBookBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const toast = document.getElementById('toast');
+
+    const RESORTS = {
+      cintacor: {
+        name: 'Cintacor Island Resort',
+        sub: 'Private 33-acre Arabian Sea Island • Karwar',
+        price: 'From ₹18,000 / night • Diner VIP Privilege'
+      },
+      destiny: {
+        name: 'Destiny – The Farm Resort',
+        sub: 'Misty Avalanche Hills & Lake • Nilgiris, Ooty',
+        price: 'From ₹14,500 / night • Diner VIP Privilege'
+      }
+    };
+
+    let activeResort = 'cintacor';
+    let time = 0;
+
+    // Walk-through animation state (0 = outside in restaurant, 1 = fully inside 360° resort)
+    let isInside = false;
+    let walkProgress = 0;
+
+    // 360° Look-Around & Parallax State
+    let lookYaw = 0;
+    let lookPitch = 0;
+    let targetYaw = 0;
+    let targetPitch = 0;
+    let isDragging = false;
+    let lastTouch = { x: 0, y: 0 };
+    let gyroEnabled = false;
+
+    // Ambient floating dust/mist particles inside portal
+    const sparks = Array.from({ length: 36 }, () => ({
+      x: Math.random() * 2 - 1,
+      y: Math.random() * 2 - 1,
+      s: 1 + Math.random() * 2.5,
+      v: 0.002 + Math.random() * 0.005
+    }));
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+
+    // Define Archway Path for both Clipping & Ornate Frame Drawing
+    function traceArchPath(cx, cy, w, h) {
+      const r = w / 2;
+      const topY = cy - h / 2 + r;
+      const botY = cy + h / 2;
+
+      ctx.beginPath();
+      ctx.moveTo(cx - r, botY);
+      ctx.lineTo(cx - r, topY);
+      ctx.arc(cx, topY, r, Math.PI, 0, false);
+      ctx.lineTo(cx + r, botY);
+      ctx.closePath();
+    }
+
+    // PROCEDURAL 360° WORLD 1: Cintacor Island Resort (Ocean Waves & Golden Sunset)
+    function renderCintacorWorld(cx, cy, W, H, yaw, pitch) {
+      const horizonY = cy + H * 0.04 + pitch * 140;
+      const sunX = cx - yaw * 260;
+      const sunY = horizonY - H * 0.14;
+
+      // Tropical Sunset Sky
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+      sky.addColorStop(0, '#0c2338');
+      sky.addColorStop(0.45, '#1f4e68');
+      sky.addColorStop(0.78, '#d97742');
+      sky.addColorStop(1, '#f6d38b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, horizonY + 2);
+
+      // Glowing Sun
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 150);
+      sunGlow.addColorStop(0, 'rgba(255, 248, 210, 0.95)');
+      sunGlow.addColorStop(0.3, 'rgba(255, 195, 100, 0.5)');
+      sunGlow.addColorStop(1, 'rgba(255, 140, 60, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 150, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant Island Silhouette (Karwar Coast)
+      ctx.fillStyle = '#132c3d';
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY);
+      for (let x = 0; x <= W; x += 24) {
+        const worldX = x + yaw * 180;
+        const ridge = Math.max(0, Math.sin(worldX * 0.004) * 34 + Math.cos(worldX * 0.011) * 16 - 10);
+        ctx.lineTo(x, horizonY - ridge);
+      }
+      ctx.lineTo(W, horizonY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Arabian Sea Ocean Base
+      const sea = ctx.createLinearGradient(0, horizonY, 0, H);
+      sea.addColorStop(0, '#17485c');
+      sea.addColorStop(0.4, '#0c3647');
+      sea.addColorStop(1, '#061f29');
+      ctx.fillStyle = sea;
+      ctx.fillRect(0, horizonY, W, H - horizonY);
+
+      // Animated Ocean Waves & Golden Sun Shimmer
+      for (let i = 0; i < 22; i++) {
+        const t = i / 22;
+        const y = horizonY + Math.pow(t, 1.55) * (H - horizonY);
+        const waveAmp = 2 + t * 7;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 18) {
+          const wy = y + Math.sin(x * 0.025 + time * (1.8 + t) + i + yaw * 6) * waveAmp;
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.strokeStyle = `rgba(120, 225, 235, ${0.08 + t * 0.16})`;
+        ctx.lineWidth = 1 + t * 1.6;
+        ctx.stroke();
+
+        // Sun reflection glitter on water
+        const shimmerW = 28 + t * 90;
+        ctx.fillStyle = `rgba(255, 220, 140, ${0.22 * (1 - t * 0.5)})`;
+        ctx.fillRect(sunX - shimmerW / 2 + Math.sin(time * 3 + i) * 14, y, shimmerW, 2 + t * 2);
+      }
+
+      // Foreground Swaying Palm Frond Silhouettes (Parallax)
+      ctx.save();
+      ctx.strokeStyle = '#06151a';
+      ctx.lineWidth = 4;
+      const palmBaseX = cx + W * 0.34 - yaw * 380;
+      const sway = Math.sin(time * 1.4) * 10;
+      for (let f = -2; f <= 2; f++) {
+        ctx.beginPath();
+        ctx.moveTo(palmBaseX, H * 0.25);
+        ctx.quadraticCurveTo(palmBaseX - 70 + sway, H * 0.18 + f * 22, palmBaseX - 150 + sway * 1.4, H * 0.30 + f * 32);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // PROCEDURAL 360° WORLD 2: Destiny Farm Resort (Misty Avalanche Hills & Lake)
+    function renderDestinyWorld(cx, cy, W, H, yaw, pitch) {
+      const horizonY = cy + H * 0.06 + pitch * 140;
+
+      // Misty Nilgiri Morning Sky
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+      sky.addColorStop(0, '#0f2d33');
+      sky.addColorStop(0.55, '#2b5e63');
+      sky.addColorStop(1, '#b8d8d0');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, horizonY + 2);
+
+      // Soft Morning Sun peeking through mist
+      const sunX = cx + 60 - yaw * 220;
+      const sunY = horizonY - H * 0.18;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 160);
+      sunGlow.addColorStop(0, 'rgba(255, 250, 225, 0.85)');
+      sunGlow.addColorStop(0.4, 'rgba(210, 240, 220, 0.35)');
+      sunGlow.addColorStop(1, 'rgba(210, 240, 220, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 160, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Layered Rolling Avalanche Hills (3 Parallax Depths)
+      const hillLayers = [
+        { color: '#1b4745', amp: 65, freq: 0.0035, speed: 120, yOff: -45 },
+        { color: '#153d36', amp: 52, freq: 0.0052, speed: 210, yOff: -15 },
+        { color: '#0d2e26', amp: 38, freq: 0.0075, speed: 320, yOff: 18 }
+      ];
+
+      hillLayers.forEach((layer, idx) => {
+        ctx.fillStyle = layer.color;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W; x += 16) {
+          const wx = x + yaw * layer.speed;
+          const y = horizonY + layer.yOff - Math.abs(Math.sin(wx * layer.freq + idx * 2) * layer.amp) - Math.cos(wx * layer.freq * 1.7) * 14;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Drifting Valley Mist Band between hills
+        const mistY = horizonY + layer.yOff + 10;
+        const mistGrad = ctx.createLinearGradient(0, mistY - 35, 0, mistY + 35);
+        mistGrad.addColorStop(0, 'rgba(220, 242, 238, 0)');
+        mistGrad.addColorStop(0.5, 'rgba(220, 242, 238, 0.24)');
+        mistGrad.addColorStop(1, 'rgba(220, 242, 238, 0)');
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(0, mistY - 35, W, 70);
+      });
+
+      // Calm Avalanche Lake Reflection at Bottom
+      const lakeY = horizonY + 38;
+      const lake = ctx.createLinearGradient(0, lakeY, 0, H);
+      lake.addColorStop(0, '#184245');
+      lake.addColorStop(1, '#071b1e');
+      ctx.fillStyle = lake;
+      ctx.fillRect(0, lakeY, W, H - lakeY);
+
+      // Gentle Lake Ripples
+      for (let i = 0; i < 12; i++) {
+        const y = lakeY + (i / 12) * (H - lakeY);
+        ctx.strokeStyle = `rgba(190, 235, 225, ${0.12 - i * 0.006})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 120 + Math.sin(time + i) * 20 - yaw * 140, y);
+        ctx.lineTo(cx + 120 + Math.sin(time + i) * 20 - yaw * 140, y);
+        ctx.stroke();
+      }
+    }
+
+    // Main Render Loop
+    function render() {
+      time += 0.02;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const W = canvas.width;
+      const H = canvas.height;
+      const cx = W * 0.5;
+      const cy = H * 0.49;
+
+      // Smooth walk-through interpolation
+      const targetWalk = isInside ? 1 : 0;
+      walkProgress += (targetWalk - walkProgress) * 0.075;
+
+      // Smooth 360° look interpolation
+      lookYaw += (targetYaw - lookYaw) * 0.1;
+      lookPitch += (targetPitch - lookPitch) * 0.1;
+
+      // Portal dimensions expand smoothly to fill 100% of screen when walking through
+      const baseW = Math.min(W * 0.62, 290);
+      const baseH = Math.min(H * 0.56, 420);
+      const expandFactor = 1 + Math.pow(walkProgress, 2.2) * 5.5;
+      const archW = baseW * expandFactor;
+      const archH = baseH * expandFactor;
+
+      // 1. Clip to Archway & Render 360° Resort World Inside
+      ctx.save();
+      if (walkProgress < 0.96) {
+        traceArchPath(cx, cy, archW, archH);
+        ctx.clip();
+      }
+
+      if (activeResort === 'cintacor') {
+        renderCintacorWorld(cx, cy, W, H, lookYaw, lookPitch);
+      } else {
+        renderDestinyWorld(cx, cy, W, H, lookYaw, lookPitch);
+      }
+
+      // Floating atmospheric particles inside the portal
+      for (const sp of sparks) {
+        sp.y -= sp.v;
+        if (sp.y < -1) sp.y = 1;
+        const sx = cx + sp.x * (W * 0.5) - lookYaw * 120;
+        const sy = cy + sp.y * (H * 0.45);
+        ctx.fillStyle = activeResort === 'cintacor' ? 'rgba(255, 232, 165, 0.55)' : 'rgba(210, 250, 240, 0.5)';
+        ctx.beginPath();
+        ctx.arc(sx, sy, sp.s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 2. Draw Ornate Glowing 3D Golden Archway Frame (fades out once fully inside)
+      const frameAlpha = Math.max(0, 1 - walkProgress * 1.8);
+      if (frameAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = frameAlpha;
+
+        // Ground shadow / glowing portal threshold under archway
+        ctx.save();
+        ctx.translate(cx, cy + archH / 2);
+        ctx.scale(1, 0.22);
+        const floorGlow = ctx.createRadialGradient(0, 0, 10, 0, 0, archW * 0.72);
+        floorGlow.addColorStop(0, 'rgba(56, 242, 230, 0.45)');
+        floorGlow.addColorStop(0.6, 'rgba(212, 175, 55, 0.25)');
+        floorGlow.addColorStop(1, 'rgba(6, 24, 27, 0)');
+        ctx.fillStyle = floorGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, archW * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Outer Gold Archway
+        traceArchPath(cx, cy, archW + 14, archH + 10);
+        ctx.strokeStyle = '#d4af37';
+        ctx.lineWidth = 5;
+        ctx.shadowColor = '#d4af37';
+        ctx.shadowBlur = 22;
+        ctx.stroke();
+
+        // Inner Cyan Energy Rim
+        traceArchPath(cx, cy, archW, archH);
+        ctx.strokeStyle = '#38f2e6';
+        ctx.lineWidth = 2;
+        ctx.shadowColor = '#38f2e6';
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+
+        // Subtle Keystone Emblem at Top of Arch
+        const keyY = cy - archH / 2 - 4;
+        ctx.fillStyle = '#f6e29c';
+        ctx.beginPath();
+        ctx.arc(cx, keyY, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // Touch / Mouse Drag for 360° Look-Around
+    canvas.addEventListener('pointerdown', e => {
+      isDragging = true;
+      lastTouch.x = e.clientX;
+      lastTouch.y = e.clientY;
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastTouch.x;
+      const dy = e.clientY - lastTouch.y;
+      lastTouch.x = e.clientX;
+      lastTouch.y = e.clientY;
+      targetYaw = Math.max(-1.4, Math.min(1.4, targetYaw - dx * 0.004));
+      targetPitch = Math.max(-0.5, Math.min(0.5, targetPitch + dy * 0.003));
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+
+    // Optional Gyroscope for Natural Phone Tilt Looking
+    function handleOrientation(e) {
+      if (!gyroEnabled) return;
+      if (e.gamma !== null && e.beta !== null) {
+        targetYaw = Math.max(-1.2, Math.min(1.2, (e.gamma / 45)));
+        targetPitch = Math.max(-0.45, Math.min(0.45, ((e.beta - 60) / 60)));
+      }
+    }
+
+    gyroBtn.addEventListener('click', async () => {
+      if (!gyroEnabled) {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            const perm = await DeviceOrientationEvent.requestPermission();
+            if (perm !== 'granted') return;
+          } catch (err) { return; }
+        }
+        gyroEnabled = true;
+        window.addEventListener('deviceorientation', handleOrientation);
+        gyroBtn.textContent = '🧭 Gyro: On';
+      } else {
+        gyroEnabled = false;
+        window.removeEventListener('deviceorientation', handleOrientation);
+        gyroBtn.textContent = '🧭 Gyro: Off';
+      }
+    });
+
+    // Walk Through / Step Out Toggle
+    walkBtn.addEventListener('click', () => {
+      isInside = !isInside;
+      walkBtn.textContent = isInside ? '← Step Back to Restaurant' : 'Walk Through Portal';
+      statusHint.textContent = isInside
+        ? 'You are inside the 360° Resort Preview • Drag to Look Around'
+        : 'Drag or Tilt Phone to Look Inside • Tap Walk Through';
+    });
+
+    // Switch Resorts
+    document.querySelectorAll('.resort-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.resort-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeResort = btn.dataset.resort;
+        const r = RESORTS[activeResort];
+        resortTitle.textContent = r.name;
+        resortSub.innerHTML = `${r.sub}<br><span class="cta-price">${r.price}</span>`;
+        modalResortName.textContent = r.name;
+      });
+    });
+
+    // Booking Modal
+    bookBtn.addEventListener('click', () => {
+      modalResortName.textContent = RESORTS[activeResort].name;
+      bookingModal.style.display = 'flex';
+    });
+    closeModalBtn.addEventListener('click', () => { bookingModal.style.display = 'none'; });
+    confirmBookBtn.addEventListener('click', () => {
+      const name = document.getElementById('guestName').value.trim() || 'VIP Diner';
+      const phone = document.getElementById('guestPhone').value.trim() || 'Not provided';
+      const date = document.getElementById('guestDate').value || 'Flexible';
+      console.log('LITTLEARTH_PORTAL_LEAD:', { resort: RESORTS[activeResort].name, name, phone, date });
+
+      bookingModal.style.display = 'none';
+      toast.textContent = `✨ ${RESORTS[activeResort].name} VIP request sent for ${name}!`;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 4000);
+    });
+
+    // Launch Rear Camera + Portal
+    async function startPortal() {
+      introOverlay.style.opacity = '0';
+      setTimeout(() => { introOverlay.style.display = 'none'; }, 450);
+
+      resize();
+      render();
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        cameraFeed.srcObject = stream;
+        await cameraFeed.play();
+      } catch (err) {
+        console.warn('Rear camera unavailable, running in dark preview mode:', err);
+      }
+    }
+
+    startBtn.addEventListener('click', startPortal);
+  </script>
+</body>
+</html>
