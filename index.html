@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Periodic Table | AR Flavor Alchemy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- MediaPipe Hands -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --teal-deep: #071d20;
+      --teal-mid: #0f383d;
+      --gold: #d4af37;
+      --gold-light: #f6e29c;
+      --ivory: #f4efe6;
+      --glass: rgba(7, 29, 32, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--teal-deep);
+      font-family: 'Montserrat', sans-serif;
+      color: var(--ivory);
+    }
+
+    /* Live Mirrored Camera Background */
+    #webcam {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      transform: scaleX(-1);
+      z-index: 1;
+      filter: brightness(0.62) contrast(1.08) saturate(0.85);
+    }
+
+    /* Subtle Alchemical Teal Vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(15, 56, 61, 0.15) 20%, rgba(5, 20, 22, 0.82) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Interactive AR Canvas */
+    #arCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 3;
+      touch-action: none;
+    }
+
+    /* Top Brand HUD */
+    .hud-header {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      text-align: center;
+      pointer-events: none;
+      width: 90%;
+      max-width: 520px;
+    }
+
+    .hud-header h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.1rem, 2.5vw, 1.65rem);
+      letter-spacing: 0.22em;
+      color: var(--gold-light);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+      font-weight: 600;
+    }
+
+    .hud-header p {
+      font-size: clamp(0.65rem, 1.4vw, 0.78rem);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(244, 239, 230, 0.78);
+      margin-top: 4px;
+    }
+
+    /* Status Pill */
+    .status-pill {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      backdrop-filter: blur(10px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--gold-light);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+    }
+
+    .status-dot.loading { background: #facc15; box-shadow: 0 0 8px #facc15; }
+    .status-dot.fallback { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+
+    /* Bottom Action Bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      backdrop-filter: blur(14px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      max-width: 94vw;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .hint-text {
+      font-size: 0.75rem;
+      color: var(--ivory);
+      letter-spacing: 0.04em;
+    }
+
+    .btn {
+      font-family: 'Cinzel', serif;
+      background: linear-gradient(135deg, #d4af37, #a88320);
+      color: #071d20;
+      border: none;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+      text-transform: uppercase;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 18px rgba(212, 175, 55, 0.55);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--gold-light);
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 500;
+    }
+
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    /* Intro Launch Overlay */
+    #introOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at center, #113c42 0%, #06171a 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      transition: opacity 0.5s ease;
+    }
+
+    .benzene-emblem {
+      width: 86px;
+      height: 86px;
+      margin-bottom: 18px;
+      animation: slowSpin 18s linear infinite;
+    }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    #introOverlay h2 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.5rem, 4vw, 2.4rem);
+      color: var(--gold-light);
+      letter-spacing: 0.2em;
+      margin-bottom: 8px;
+    }
+
+    #introOverlay .sub {
+      font-size: 0.8rem;
+      letter-spacing: 0.24em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    #introOverlay p {
+      max-width: 460px;
+      font-size: 0.9rem;
+      line-height: 1.65;
+      color: rgba(244, 239, 230, 0.85);
+      margin-bottom: 28px;
+    }
+
+    /* Elixir Result Modal */
+    #recipeModal {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(4, 16, 18, 0.82);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-card {
+      background: linear-gradient(160deg, rgba(16, 54, 59, 0.95), rgba(7, 25, 28, 0.98));
+      border: 1px solid rgba(212, 175, 55, 0.6);
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 430px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), inset 0 0 30px rgba(212, 175, 55, 0.08);
+      position: relative;
+    }
+
+    .elixir-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .modal-card h3 {
+      font-family: 'Cinzel', serif;
+      font-size: 1.45rem;
+      color: var(--gold-light);
+      margin-bottom: 8px;
+    }
+
+    .modal-card .notes {
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: rgba(244, 239, 230, 0.86);
+      margin-bottom: 16px;
+    }
+
+    .ingredient-chips {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .chip {
+      background: rgba(212, 175, 55, 0.14);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      color: var(--gold-light);
+    }
+
+    .table-input-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 18px;
+      font-size: 0.8rem;
+    }
+
+    .table-input-row input {
+      width: 72px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      color: var(--gold-light);
+      padding: 6px 10px;
+      border-radius: 8px;
+      text-align: center;
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Toast Confirmation */
+    #toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      z-index: 40;
+      background: rgba(16, 62, 54, 0.95);
+      border: 1px solid #4ade80;
+      color: #dcfce7;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      letter-spacing: 0.05em;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.35s ease;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Intro Screen -->
+  <div id="introOverlay">
+    <svg class="benzene-emblem" viewBox="0 0 100 100" fill="none">
+      <polygon points="50,6 88,28 88,72 50,94 12,72 12,28" stroke="#d4af37" stroke-width="2.2" fill="rgba(212,175,55,0.08)"/>
+      <circle cx="50" cy="50" r="24" stroke="#f6e29c" stroke-width="1.5" stroke-dasharray="6 4"/>
+      <circle cx="50" cy="50" r="6" fill="#d4af37"/>
+    </svg>
+    <div class="sub">The Periodic Table • Ooty</div>
+    <h2>FLAVOR ALCHEMY</h2>
+    <p>
+      Pinch &amp; drag <strong>2 or 3 Nilgiri &amp; French botanical elements</strong> in mid-air into the central Benzene Crucible to craft your custom elixir and dispatch it directly to the bartender.
+    </p>
+    <button class="btn" id="startBtn">Enter AR Alchemy Lab</button>
+  </div>
+
+  <!-- Camera & AR Layers -->
+  <video id="webcam" autoplay playsinline muted></video>
+  <div class="vignette"></div>
+  <canvas id="arCanvas"></canvas>
+
+  <!-- HUD -->
+  <div class="hud-header">
+    <h1>THE PERIODIC TABLE</h1>
+    <p>Gesture-Controlled Botanical Alchemy</p>
+  </div>
+
+  <div class="status-pill" id="statusPill">
+    <span class="status-dot loading" id="statusDot"></span>
+    <span id="statusText">Initializing AI...</span>
+  </div>
+
+  <div class="bottom-bar">
+    <span class="hint-text" id="hintText">👌 Pinch a hexagon &amp; drop into center (0/3)</span>
+    <button class="btn" id="distillBtn" disabled>Distill Elixir</button>
+    <button class="btn btn-outline" id="resetBtn">Reset</button>
+  </div>
+
+  <!-- Elixir Modal -->
+  <div id="recipeModal">
+    <div class="modal-card">
+      <div class="elixir-badge">Custom Alchemical Formula</div>
+      <h3 id="elixirName">The Nilgiri Smoke</h3>
+      <p class="notes" id="elixirNotes"></p>
+      <div class="ingredient-chips" id="elixirChips"></div>
+      <div class="table-input-row">
+        <label for="tableNum">Table No:</label>
+        <input type="text" id="tableNum" value="04" maxlength="4" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="sendBarBtn">Send to Bartender</button>
+        <button class="btn btn-outline" id="closeModalBtn">Mix Another</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">✨ Formula dispatched to The Periodic Table Bar!</div>
+
+  <script>
+    // Basic source protection shortcuts
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('keydown', e => {
+      if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['I','J','C'].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === 'U')) {
+        e.preventDefault();
+      }
+    });
+
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('arCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const introOverlay = document.getElementById('introOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const hintText = document.getElementById('hintText');
+    const distillBtn = document.getElementById('distillBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const recipeModal = document.getElementById('recipeModal');
+    const elixirNameEl = document.getElementById('elixirName');
+    const elixirNotesEl = document.getElementById('elixirNotes');
+    const elixirChipsEl = document.getElementById('elixirChips');
+    const sendBarBtn = document.getElementById('sendBarBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const toast = document.getElementById('toast');
+
+    // Culinary & Botanical Elements (Nilgiris + French Gastronomy)
+    const ELEMENT_CATALOG = [
+      { sym: 'Th', num: '01', name: 'Smoked Thyme', origin: 'Destiny Farm', color: '#4ade80', note: 'earthy woodsmoke & garden herb' },
+      { sym: 'Wp', num: '02', name: 'Wild Pepper', origin: 'Nilgiri Hills', color: '#f97316', note: 'warm cracked spice' },
+      { sym: 'Tr', num: '03', name: 'Black Truffle', origin: 'Périgord', color: '#c084fc', note: 'velvety umami aroma' },
+      { sym: 'Eu', num: '04', name: 'Eucalyptus', origin: 'Ooty Mist', color: '#2dd4bf', note: 'crisp alpine botanical lift' },
+      { sym: 'Lv', num: '05', name: 'Lavender', origin: 'Provence', color: '#a78bfa', note: 'floral French elegance' },
+      { sym: 'Yz', num: '06', name: 'Charred Yuzu', origin: 'Artisanal Citrus', color: '#facc15', note: 'bright smoky citrus zing' },
+      { sym: 'Rs', num: '07', name: 'Wild Rosehip', origin: 'Coonoor Valley', color: '#fb7185', note: 'ruby tart berry finish' },
+      { sym: 'Cd', num: '08', name: 'Cardamom', origin: 'Western Ghats', color: '#86efac', note: 'sweet aromatic warmth' }
+    ];
+
+    let tiles = [];
+    let mixedElements = [];
+    let particles = [];
+    let crucible = { x: 0, y: 0, radius: 78, pulse: 0 };
+
+    // Hand / Pointer State
+    let pointer = { x: -999, y: -999, smoothX: -999, smoothY: -999, isPinching: false, active: false, source: 'hand' };
+    let handLandmarks = null;
+    let draggedTile = null;
+    let time = 0;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      layoutScene();
+    }
+    window.addEventListener('resize', resize);
+
+    function layoutScene() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const isPortrait = h > w;
+
+      crucible.x = w * 0.5;
+      crucible.y = h * 0.5;
+      crucible.radius = Math.min(w, h) * (isPortrait ? 0.16 : 0.145);
+
+      const hexRadius = Math.min(w, h) * (isPortrait ? 0.088 : 0.072);
+
+      // Position 4 elements on left arc, 4 on right arc (or top/bottom on narrow screens)
+      tiles = ELEMENT_CATALOG.map((el, i) => {
+        const isLeft = i < 4;
+        const idx = i % 4;
+        let homeX, homeY;
+
+        if (!isPortrait) {
+          const xOffset = w * 0.28;
+          homeX = crucible.x + (isLeft ? -xOffset : xOffset) + (idx === 1 || idx === 2 ? (isLeft ? -45 : 45) : 0);
+          homeY = h * 0.24 + idx * (h * 0.175);
+        } else {
+          // Mobile portrait: 4 along upper arc, 4 along lower arc
+          const isTop = i < 4;
+          const col = i % 4;
+          homeX = (w * 0.15) + col * (w * 0.233);
+          homeY = isTop ? h * 0.21 + (col === 1 || col === 2 ? -18 : 12) : h * 0.77 + (col === 1 || col === 2 ? 18 : -12);
+        }
+
+        // Preserve mixed state if resizing
+        const alreadyMixed = mixedElements.some(m => m.sym === el.sym);
+        return {
+          ...el,
+          homeX,
+          homeY,
+          x: homeX,
+          y: homeY,
+          radius: hexRadius,
+          phase: i * 0.9,
+          mixed: alreadyMixed
+        };
+      });
+    }
+
+    // Particle Emitter
+    function spawnParticles(x, y, color, count = 24) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.2 + Math.random() * 4.2;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.8,
+          life: 1,
+          decay: 0.015 + Math.random() * 0.02,
+          size: 2 + Math.random() * 3.5,
+          color
+        });
+      }
+    }
+
+    // Draw Hexagon Helper
+    function drawHexagon(x, y, r, rotation = Math.PI / 6) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const angle = rotation + (i * Math.PI) / 3;
+        const px = x + r * Math.cos(angle);
+        const py = y + r * Math.sin(angle);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    // Core Interaction Logic (shared by Hand Pinch & Mouse/Touch)
+    function updateInteraction() {
+      if (!pointer.active) return;
+
+      // Smooth cursor movement
+      if (pointer.smoothX < 0) {
+        pointer.smoothX = pointer.x;
+        pointer.smoothY = pointer.y;
+      } else {
+        pointer.smoothX += (pointer.x - pointer.smoothX) * 0.35;
+        pointer.smoothY += (pointer.y - pointer.smoothY) * 0.35;
+      }
+
+      const px = pointer.smoothX;
+      const py = pointer.smoothY;
+
+      if (pointer.isPinching) {
+        if (!draggedTile && mixedElements.length < 3) {
+          // Find closest hovered unmixed tile
+          for (const t of tiles) {
+            if (t.mixed) continue;
+            const dist = Math.hypot(px - t.x, py - t.y);
+            if (dist < t.radius * 1.15) {
+              draggedTile = t;
+              spawnParticles(t.x, t.y, t.color, 10);
+              break;
+            }
+          }
+        }
+        if (draggedTile) {
+          draggedTile.x += (px - draggedTile.x) * 0.45;
+          draggedTile.y += (py - draggedTile.y) * 0.45;
+        }
+      } else if (draggedTile) {
+        // Released! Check if dropped inside the central Benzene Crucible
+        const distToCenter = Math.hypot(draggedTile.x - crucible.x, draggedTile.y - crucible.y);
+        if (distToCenter < crucible.radius * 1.25 && mixedElements.length < 3) {
+          draggedTile.mixed = true;
+          mixedElements.push(draggedTile);
+          crucible.pulse = 1;
+          spawnParticles(crucible.x, crucible.y, draggedTile.color, 40);
+          updateUIState();
+        }
+        draggedTile = null;
+      }
+    }
+
+    function updateUIState() {
+      const count = mixedElements.length;
+      if (count === 0) {
+        hintText.textContent = '👌 Pinch a hexagon & drop into center (0/3)';
+        distillBtn.disabled = true;
+      } else if (count === 1) {
+        hintText.textContent = `✨ Added ${mixedElements[0].name} — add 1 or 2 more (${count}/3)`;
+        distillBtn.disabled = true;
+      } else if (count === 2) {
+        hintText.textContent = `🧪 Ready to Distill! Or add 1 more element (2/3)`;
+        distillBtn.disabled = false;
+      } else {
+        hintText.textContent = `⚗️ Maximum 3 elements infused! Tap Distill Elixir`;
+        distillBtn.disabled = false;
+      }
+    }
+
+    // Generate Custom Botanical Elixir Recipe
+    function openElixirModal() {
+      if (mixedElements.length < 2) return;
+
+      const prefixes = ['Alchemist’s', 'Nilgiri', 'Oriental', 'Midnight', 'Higginbotham’s', 'Botanical'];
+      const suffixes = ['Elixir', 'Infusion', 'Tonic', 'Nocturne', 'Potion', 'Reserve'];
+      const hash = mixedElements.reduce((acc, el) => acc + el.sym.charCodeAt(0), 0);
+      const title = `${prefixes[hash % prefixes.length]} ${mixedElements[0].name.split(' ').pop()} ${suffixes[(hash >> 1) % suffixes.length]}`;
+
+      const notesText = `A bespoke zero-proof botanical creation infused with ${mixedElements.map(e => e.note).join(', ')}. Served chilled under a subtle aromatic cloche.`;
+
+      elixirNameEl.textContent = title;
+      elixirNotesEl.textContent = notesText;
+      elixirChipsEl.innerHTML = mixedElements
+        .map(e => `<span class="chip">${e.sym} • ${e.name}</span>`)
+        .join('');
+
+      recipeModal.style.display = 'flex';
+    }
+
+    function resetLab() {
+      mixedElements = [];
+      draggedTile = null;
+      tiles.forEach(t => {
+        t.mixed = false;
+        t.x = t.homeX;
+        t.y = t.homeY;
+      });
+      recipeModal.style.display = 'none';
+      updateUIState();
+    }
+
+    distillBtn.addEventListener('click', openElixirModal);
+    resetBtn.addEventListener('click', resetLab);
+    closeModalBtn.addEventListener('click', resetLab);
+
+    sendBarBtn.addEventListener('click', () => {
+      const tableNo = document.getElementById('tableNum').value || '04';
+      const orderPayload = {
+        restaurant: 'The Periodic Table - Ooty',
+        table: tableNo,
+        elixir: elixirNameEl.textContent,
+        elements: mixedElements.map(e => `${e.sym} (${e.name})`),
+        timestamp: new Date().toLocaleTimeString()
+      };
+      console.log('BARTENDER_ORDER_DISPATCH:', orderPayload);
+
+      recipeModal.style.display = 'none';
+      toast.textContent = `✨ Table ${tableNo}: "${orderPayload.elixir}" sent to Bartender!`;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 4000);
+      resetLab();
+    });
+
+    // Main Render Loop
+    function render() {
+      time += 0.025;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      updateInteraction();
+
+      // 1. Draw Central Benzene Crucible
+      crucible.pulse *= 0.94;
+      const cR = crucible.radius + crucible.pulse * 18;
+
+      // Ambient glow based on mixed elements
+      const activeColor = mixedElements.length > 0 ? mixedElements[mixedElements.length - 1].color : '#d4af37';
+      const grad = ctx.createRadialGradient(crucible.x, crucible.y, cR * 0.1, crucible.x, crucible.y, cR * 1.45);
+      grad.addColorStop(0, mixedElements.length > 0 ? `${activeColor}44` : 'rgba(212, 175, 55, 0.16)');
+      grad.addColorStop(1, 'rgba(7, 29, 32, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(crucible.x, crucible.y, cR * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer rotating benzene hexagon
+      ctx.save();
+      drawHexagon(crucible.x, crucible.y, cR, time * 0.25);
+      ctx.strokeStyle = draggedTile ? '#f6e29c' : 'rgba(212, 175, 55, 0.75)';
+      ctx.lineWidth = draggedTile ? 2.8 : 1.8;
+      ctx.fillStyle = 'rgba(7, 29, 32, 0.52)';
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner benzene aromatic ring
+      ctx.beginPath();
+      ctx.setLineDash([7, 5]);
+      ctx.arc(crucible.x, crucible.y, cR * 0.68, -time * 0.5, -time * 0.5 + Math.PI * 2);
+      ctx.strokeStyle = mixedElements.length > 0 ? activeColor : 'rgba(246, 226, 156, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Crucible Center Text / Mixed Symbols
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (mixedElements.length === 0) {
+        ctx.fillStyle = 'rgba(246, 226, 156, 0.85)';
+        ctx.font = '600 12px Cinzel, serif';
+        ctx.fillText('DROP ELEMENTS', crucible.x, crucible.y - 6);
+        ctx.fillStyle = 'rgba(244, 239, 230, 0.6)';
+        ctx.font = '400 10px Montserrat, sans-serif';
+        ctx.fillText('BENZENE CRUCIBLE', crucible.x, crucible.y + 12);
+      } else {
+        ctx.fillStyle = '#f6e29c';
+        ctx.font = '700 16px Cinzel, serif';
+        ctx.fillText(mixedElements.map(e => e.sym).join(' + '), crucible.x, crucible.y - 6);
+        ctx.fillStyle = activeColor;
+        ctx.font = '500 10px Montserrat, sans-serif';
+        ctx.fillText(`${mixedElements.length} / 3 INFUSED`, crucible.x, crucible.y + 14);
+      }
+
+      // 2. Draw Floating Hexagonal Element Tiles
+      for (const t of tiles) {
+        if (t.mixed) continue;
+
+        if (t !== draggedTile) {
+          const floatY = Math.sin(time * 1.4 + t.phase) * 7;
+          t.x += (t.homeX - t.x) * 0.12;
+          t.y += ((t.homeY + floatY) - t.y) * 0.12;
+        }
+
+        const isHovered = pointer.active && Math.hypot(pointer.smoothX - t.x, pointer.smoothY - t.y) < t.radius * 1.1;
+        const scale = t === draggedTile ? 1.18 : (isHovered ? 1.08 : 1.0);
+        const r = t.radius * scale;
+
+        ctx.save();
+        drawHexagon(t.x, t.y, r, Math.PI / 6);
+        ctx.fillStyle = t === draggedTile ? 'rgba(18, 66, 72, 0.88)' : 'rgba(9, 34, 38, 0.72)';
+        ctx.fill();
+        ctx.lineWidth = (t === draggedTile || isHovered) ? 2.5 : 1.4;
+        ctx.strokeStyle = (t === draggedTile || isHovered) ? t.color : 'rgba(212, 175, 55, 0.65)';
+        ctx.shadowColor = (t === draggedTile || isHovered) ? t.color : 'transparent';
+        ctx.shadowBlur = (t === draggedTile || isHovered) ? 18 : 0;
+        ctx.stroke();
+        ctx.restore();
+
+        // Atomic Number
+        ctx.fillStyle = 'rgba(246, 226, 156, 0.7)';
+        ctx.font = `500 ${Math.max(9, r * 0.2)}px Montserrat, sans-serif`;
+        ctx.fillText(t.num, t.x, t.y - r * 0.48);
+
+        // Element Symbol
+        ctx.fillStyle = t.color;
+        ctx.font = `700 ${Math.max(16, r * 0.44)}px Cinzel, serif`;
+        ctx.fillText(t.sym, t.x, t.y - r * 0.04);
+
+        // Element Name
+        ctx.fillStyle = '#f4efe6';
+        ctx.font = `500 ${Math.max(8, r * 0.19)}px Montserrat, sans-serif`;
+        ctx.fillText(t.name, t.x, t.y + r * 0.38);
+      }
+
+      // 3. Draw Alchemical Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // 4. Draw Subtle Hand Skeleton + Pinch Reticle
+      if (handLandmarks) {
+        const connections = [[4,3],[3,2],[8,7],[7,6],[6,5],[5,0],[2,0],[12,11],[11,10],[10,9],[9,5]];
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.28)';
+        ctx.lineWidth = 1.2;
+        for (const [a, b] of connections) {
+          const p1 = handLandmarks[a];
+          const p2 = handLandmarks[b];
+          ctx.beginPath();
+          ctx.moveTo((1 - p1.x) * canvas.width, p1.y * canvas.height);
+          ctx.lineTo((1 - p2.x) * canvas.width, p2.y * canvas.height);
+          ctx.stroke();
+        }
+      }
+
+      if (pointer.active && pointer.smoothX > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pointer.smoothX, pointer.smoothY, pointer.isPinching ? 11 : 18, 0, Math.PI * 2);
+        ctx.strokeStyle = pointer.isPinching ? '#f6e29c' : 'rgba(212, 175, 55, 0.85)';
+        ctx.lineWidth = pointer.isPinching ? 3 : 1.8;
+        ctx.fillStyle = pointer.isPinching ? 'rgba(212, 175, 55, 0.35)' : 'transparent';
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // Mouse / Touch Fallback (so demo always works smoothly)
+    canvas.addEventListener('pointerdown', e => {
+      pointer.active = true;
+      pointer.source = 'touch';
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.smoothX = e.clientX;
+      pointer.smoothY = e.clientY;
+      pointer.isPinching = true;
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (pointer.source === 'touch') {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+      }
+    });
+    window.addEventListener('pointerup', () => {
+      if (pointer.source === 'touch') {
+        pointer.isPinching = false;
+      }
+    });
+
+    // Initialize Camera + MediaPipe Hands
+    async function startARExperience() {
+      introOverlay.style.opacity = '0';
+      setTimeout(() => introOverlay.style.display = 'none', 500);
+
+      resize();
+      render();
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        const hands = new Hands({
+          locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        hands.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 1,
+          minDetectionConfidence: 0.65,
+          minTrackingConfidence: 0.6
+        });
+
+        hands.onResults(results => {
+          if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+            const lm = results.multiHandLandmarks[0];
+            handLandmarks = lm;
+
+            const thumb = lm[4];
+            const index = lm[8];
+            const pinchDist = Math.hypot(thumb.x - index.x, thumb.y - index.y);
+
+            // Mirror X coordinate to match mirrored camera
+            const midX = (1 - (thumb.x + index.x) / 2) * canvas.width;
+            const midY = ((thumb.y + index.y) / 2) * canvas.height;
+
+            pointer.active = true;
+            pointer.source = 'hand';
+            pointer.x = midX;
+            pointer.y = midY;
+
+            // Hysteresis for stable pinch-and-drag
+            if (!pointer.isPinching && pinchDist < 0.055) {
+              pointer.isPinching = true;
+            } else if (pointer.isPinching && pinchDist > 0.075) {
+              pointer.isPinching = false;
+            }
+
+            statusDot.className = 'status-dot';
+            statusText.textContent = pointer.isPinching ? 'Pinch Active' : 'Hand Tracked';
+          } else {
+            handLandmarks = null;
+            if (pointer.source === 'hand') {
+              pointer.isPinching = false;
+              pointer.active = false;
+            }
+            statusDot.className = 'status-dot';
+            statusText.textContent = 'Show Hand to Pinch';
+          }
+        });
+
+        statusDot.className = 'status-dot';
+        statusText.textContent = 'Hand Tracking Ready';
+
+        // Feed video frames into MediaPipe
+        async function processFrame() {
+          if (video.readyState >= 2) {
+            await hands.send({ image: video });
+          }
+          requestAnimationFrame(processFrame);
+        }
+        processFrame();
+
+      } catch (err) {
+        console.warn('Camera/Hand tracking fallback:', err);
+        statusDot.className = 'status-dot fallback';
+        statusText.textContent = 'Touch / Mouse Mode';
+      }
+    }
+
+    startBtn.addEventListener('click', startARExperience);
+  </script>
+</body>
+</html>
