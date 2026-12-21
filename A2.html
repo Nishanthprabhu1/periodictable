@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Periodic Table | The Living Alchemical Table</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --teal-deep: #06181b;
+      --teal-mid: #0e3439;
+      --gold: #d4af37;
+      --gold-light: #f6e29c;
+      --emerald: #34d399;
+      --cyan: #38f2e6;
+      --ivory: #f4efe6;
+      --glass: rgba(6, 24, 27, 0.78);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 55%, #162a2c 0%, #051214 100%);
+      font-family: 'Montserrat', sans-serif;
+      color: var(--ivory);
+    }
+
+    /* Rear Camera Feed */
+    #cameraFeed {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    /* Subtle Darkening Vignette so AR Glows Pop on Bright Tables */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(4, 15, 17, 0.12) 25%, rgba(4, 15, 17, 0.78) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Living Table AR Canvas */
+    #tableCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 3;
+      touch-action: none;
+    }
+
+    /* Top Brand & Chapter Header */
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      text-align: center;
+      width: 92%;
+      max-width: 540px;
+      pointer-events: none;
+    }
+
+    .top-hud h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1rem, 2.6vw, 1.45rem);
+      letter-spacing: 0.22em;
+      color: var(--gold-light);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    .chapter-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      backdrop-filter: blur(8px);
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold-light);
+    }
+
+    /* Story Caption Card */
+    .story-card {
+      position: fixed;
+      bottom: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 11;
+      width: 90%;
+      max-width: 500px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      border-top: 2px solid var(--gold);
+      backdrop-filter: blur(12px);
+      padding: 12px 18px;
+      border-radius: 14px;
+      text-align: center;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .story-title {
+      font-family: 'Cinzel', serif;
+      font-size: 0.95rem;
+      color: var(--gold-light);
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .story-desc {
+      font-size: 0.76rem;
+      line-height: 1.5;
+      color: rgba(244, 239, 230, 0.86);
+    }
+
+    /* Bottom Course Story Arc Timeline */
+    .timeline-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      backdrop-filter: blur(14px);
+      padding: 8px 10px;
+      border-radius: 999px;
+      max-width: 96vw;
+      overflow-x: auto;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    .chapter-btn {
+      background: transparent;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: rgba(244, 239, 230, 0.72);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 8px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.25s ease;
+    }
+
+    .chapter-btn.active {
+      background: linear-gradient(135deg, #d4af37, #a67f1d);
+      color: #06181b;
+      border-color: #f6e29c;
+      font-weight: 700;
+      box-shadow: 0 0 16px rgba(212, 175, 55, 0.45);
+    }
+
+    .chapter-btn.unlocked:not(.active) {
+      border-color: rgba(212, 175, 55, 0.55);
+      color: var(--gold-light);
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      color: var(--gold-light);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    /* Intro Overlay */
+    #introOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at center, #113c42 0%, #051417 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      transition: opacity 0.45s ease;
+    }
+
+    .emblem {
+      width: 84px;
+      height: 84px;
+      margin-bottom: 18px;
+      animation: pulseGlow 4s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+
+    #introOverlay .eyebrow {
+      font-size: 0.74rem;
+      letter-spacing: 0.25em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    #introOverlay h2 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.45rem, 4vw, 2.25rem);
+      color: var(--gold-light);
+      letter-spacing: 0.16em;
+      margin-bottom: 14px;
+    }
+
+    #introOverlay p {
+      max-width: 450px;
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: rgba(244, 239, 230, 0.85);
+      margin-bottom: 26px;
+    }
+
+    .btn-primary {
+      font-family: 'Cinzel', serif;
+      background: linear-gradient(135deg, #d4af37, #a67f1d);
+      color: #06181b;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      cursor: pointer;
+      text-transform: uppercase;
+      box-shadow: 0 8px 24px rgba(212, 175, 55, 0.35);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Intro Splash -->
+  <div id="introOverlay">
+    <svg class="emblem" viewBox="0 0 100 100" fill="none">
+      <polygon points="50,6 88,28 88,72 50,94 12,72 12,28" stroke="#d4af37" stroke-width="1.8" fill="rgba(212,175,55,0.08)"/>
+      <circle cx="50" cy="50" r="28" stroke="#34d399" stroke-width="1.2" stroke-dasharray="5 4"/>
+      <circle cx="50" cy="50" r="10" stroke="#f6e29c" stroke-width="1.5"/>
+      <circle cx="50" cy="50" r="3.5" fill="#f6e29c"/>
+    </svg>
+    <div class="eyebrow">The Periodic Table • Tasting Menu</div>
+    <h2>THE LIVING TABLE</h2>
+    <p>
+      Point your phone at the dining table to experience a <strong>4-chapter evolving AR story arc</strong>—from glowing Nilgiri botanical roots to molecular smoke and a blooming dessert constellation.
+    </p>
+    <button class="btn-primary" id="startBtn">Awaken the Table</button>
+  </div>
+
+  <!-- Camera & AR Canvas -->
+  <video id="cameraFeed" autoplay playsinline muted></video>
+  <div class="vignette"></div>
+  <canvas id="tableCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div class="top-hud">
+    <h1>THE PERIODIC TABLE</h1>
+    <div class="chapter-badge" id="chapterBadge">Chapter I • Course 1</div>
+  </div>
+
+  <!-- Story Narrative Card -->
+  <div class="story-card" id="storyCard">
+    <div class="story-title" id="storyTitle">Botanical Awakening</div>
+    <div class="story-desc" id="storyDesc">Glowing Nilgiri roots spread across the heritage wood, tracing your starter's herbs back to Destiny Farm. Tap the table to send an alchemical pulse.</div>
+  </div>
+
+  <!-- Bottom Chapter Selector -->
+  <div class="timeline-dock">
+    <button class="chapter-btn active" data-ch="0">I. Roots</button>
+    <button class="chapter-btn" data-ch="1">II. Alchemy</button>
+    <button class="chapter-btn" data-ch="2">III. Smoke</button>
+    <button class="chapter-btn" data-ch="3">IV. Dessert</button>
+    <button class="icon-btn" id="soundBtn" title="Toggle Chimes">🔊</button>
+  </div>
+
+  <script>
+    // Basic source shortcut protection
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('keydown', e => {
+      if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['I','J','C'].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === 'U')) {
+        e.preventDefault();
+      }
+    });
+
+    const cameraFeed = document.getElementById('cameraFeed');
+    const canvas = document.getElementById('tableCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const introOverlay = document.getElementById('introOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const chapterBadge = document.getElementById('chapterBadge');
+    const storyTitle = document.getElementById('storyTitle');
+    const storyDesc = document.getElementById('storyDesc');
+    const soundBtn = document.getElementById('soundBtn');
+    const chapterBtns = document.querySelectorAll('.chapter-btn');
+
+    const CHAPTERS = [
+      {
+        badge: 'Chapter I • Course 1 (Amuse-Bouche)',
+        title: 'Botanical Awakening',
+        desc: 'Glowing Nilgiri roots and wild thyme tendrils spread across the wooden table from your plate. Tap anywhere on the table to pulse the roots.',
+        freq: 329.63 // E4
+      },
+      {
+        badge: 'Chapter II • Course 2 (The Elixir)',
+        title: 'The Herbalist’s Benzene',
+        desc: 'Harmonic gold ripples and interlocking hexagonal rings map the aromatic compounds of French reductions and Ooty botanicals.',
+        freq: 392.00 // G4
+      },
+      {
+        badge: 'Chapter III • Course 3 (Smoked Main)',
+        title: 'Molecular Smoke & Alchemy',
+        desc: 'Virtual woodsmoke rises around the dish while 3D molecular bonds orbit in mid-air—bringing culinary chemistry to life.',
+        freq: 440.00 // A4
+      },
+      {
+        badge: 'Chapter IV • Dessert Finale',
+        title: 'The Celestial Bloom',
+        desc: 'Your table transforms into a blooming 3D constellation of stars and stardust orbiting the signature Periodic Table Pudding.',
+        freq: 523.25 // C5
+      }
+    ];
+
+    let activeChapter = 0;
+    let time = 0;
+    let audioEnabled = true;
+    let audioCtx = null;
+
+    // Interactive table ripples (triggered on tap)
+    let ripples = [];
+
+    // Chapter 1: Procedural Growing Botanical Roots
+    let roots = [];
+
+    // Chapter 3: Virtual Mist & 3D Molecular Nodes
+    let mistPuffs = [];
+    const moleculeNodes = [];
+
+    // Chapter 4: 3D Constellation Stars
+    let stars = [];
+
+    function playChapterChime(freq) {
+      if (!audioEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.5, audioCtx.currentTime + 0.6);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.4);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 1.4);
+      } catch (e) {}
+    }
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      initChapterAssets();
+    }
+    window.addEventListener('resize', resize);
+
+    function initChapterAssets() {
+      const cx = canvas.width * 0.5;
+      const cy = canvas.height * 0.54;
+
+      // 1. Seed 10 glowing botanical roots radiating from the center plate
+      roots = [];
+      for (let i = 0; i < 10; i++) {
+        const baseAngle = (i / 10) * Math.PI * 2 + (Math.random() * 0.25);
+        roots.push({
+          points: [{ x: cx + Math.cos(baseAngle) * 58, y: cy + Math.sin(baseAngle) * 32 }],
+          angle: baseAngle,
+          maxLen: 26 + Math.floor(Math.random() * 18),
+          hue: i % 2 === 0 ? '#34d399' : '#d4af37',
+          width: 2.2
+        });
+      }
+
+      // 2. Seed rising mist puffs for Chapter 3
+      mistPuffs = Array.from({ length: 34 }, () => ({
+        x: cx + (Math.random() - 0.5) * 200,
+        y: cy + (Math.random() - 0.5) * 80,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: -0.5 - Math.random() * 1.1,
+        r: 22 + Math.random() * 44,
+        alpha: Math.random() * 0.35
+      }));
+
+      // 3. Seed 3D Benzene Molecular Lattice (6 ring atoms + 6 outer atoms)
+      moleculeNodes.length = 0;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        moleculeNodes.push({ x: Math.cos(a) * 85, y: Math.sin(a) * 18, z: Math.sin(a) * 85, type: 'C' });
+        moleculeNodes.push({ x: Math.cos(a) * 135, y: Math.sin(a) * 32 - 22, z: Math.sin(a) * 135, type: 'H' });
+      }
+
+      // 4. Seed 3D Constellation Stars for Chapter 4
+      stars = Array.from({ length: 58 }, (_, i) => {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const radius = 90 + Math.random() * 140;
+        return {
+          x: radius * Math.sin(phi) * Math.cos(theta),
+          y: radius * Math.cos(phi) - 65,
+          z: radius * Math.sin(phi) * Math.sin(theta),
+          size: 1.5 + Math.random() * 2.8,
+          gold: i % 3 === 0
+        };
+      });
+    }
+
+    function drawHexagon(x, y, r, rot = 0) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = rot + (i * Math.PI) / 3;
+        const px = x + r * Math.cos(a);
+        const py = y + r * Math.sin(a);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    // Center Plate Anchor Ring (foreshortened ellipse for tabletop perspective)
+    function drawPlateAnchor(cx, cy, color) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, 0.56);
+      ctx.beginPath();
+      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.setLineDash([8, 6]);
+      ctx.arc(0, 0, 88, time * 0.3, time * 0.3 + Math.PI * 2);
+      ctx.strokeStyle = 'rgba(246, 226, 156, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // CHAPTER 1: Glowing Botanical Roots spreading across the table
+    function renderChapter1(cx, cy) {
+      drawPlateAnchor(cx, cy, '#34d399');
+
+      for (const root of roots) {
+        // Grow gradually
+        if (root.points.length < root.maxLen && Math.random() > 0.35) {
+          const last = root.points[root.points.length - 1];
+          root.angle += (Math.random() - 0.5) * 0.42;
+          const step = 9 + Math.random() * 6;
+          root.points.push({
+            x: last.x + Math.cos(root.angle) * step,
+            y: last.y + Math.sin(root.angle) * step * 0.62 // perspective foreshortening
+          });
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        root.points.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = root.hue;
+        ctx.lineWidth = root.width;
+        ctx.shadowColor = root.hue;
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+
+        // Glowing botanical buds at root tips
+        const tip = root.points[root.points.length - 1];
+        const pulse = 3 + Math.sin(time * 4 + root.angle) * 1.5;
+        ctx.fillStyle = '#f6e29c';
+        ctx.beginPath();
+        ctx.arc(tip.x, tip.y, pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // CHAPTER 2: Expanding Alchemical Benzene Rings
+    function renderChapter2(cx, cy) {
+      drawPlateAnchor(cx, cy, '#d4af37');
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, 0.56);
+
+      for (let i = 0; i < 4; i++) {
+        const wave = ((time * 28 + i * 55) % 220) + 70;
+        const alpha = Math.max(0, 1 - (wave - 70) / 220);
+        drawHexagon(0, 0, wave, time * 0.2 * (i % 2 === 0 ? 1 : -1));
+        ctx.strokeStyle = i % 2 === 0 ? `rgba(212, 175, 55, ${alpha * 0.85})` : `rgba(56, 242, 230, ${alpha * 0.65})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Orbiting golden elixir droplets
+      for (let i = 0; i < 6; i++) {
+        const a = time * 0.8 + (i * Math.PI) / 3;
+        const px = Math.cos(a) * 130;
+        const py = Math.sin(a) * 130;
+        ctx.fillStyle = '#f6e29c';
+        ctx.shadowColor = '#d4af37';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // CHAPTER 3: Rising Virtual Mist + Glowing 3D Molecular Bonds
+    function renderChapter3(cx, cy) {
+      drawPlateAnchor(cx, cy, '#38f2e6');
+
+      // 1. Rising Virtual Smoke / Mist
+      for (const m of mistPuffs) {
+        m.x += m.vx + Math.sin(time + m.y * 0.02) * 0.35;
+        m.y += m.vy;
+        m.r += 0.25;
+        m.alpha -= 0.0022;
+
+        if (m.alpha <= 0) {
+          m.x = cx + (Math.random() - 0.5) * 140;
+          m.y = cy + (Math.random() - 0.5) * 40;
+          m.r = 20 + Math.random() * 25;
+          m.alpha = 0.28 + Math.random() * 0.14;
+        }
+
+        const grad = ctx.createRadialGradient(m.x, m.y, 2, m.x, m.y, m.r);
+        grad.addColorStop(0, `rgba(200, 245, 245, ${m.alpha})`);
+        grad.addColorStop(1, 'rgba(56, 242, 230, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Rotating 3D Benzene Molecular Lattice above the plate
+      const projected = moleculeNodes.map(n => {
+        const cosY = Math.cos(time * 0.65);
+        const sinY = Math.sin(time * 0.65);
+        const rx = n.x * cosY - n.z * sinY;
+        const rz = n.x * sinY + n.z * cosY;
+        const persp = 360 / (360 + rz + 120);
+        return {
+          x: cx + rx * persp,
+          y: (cy - 75) + n.y * persp + Math.sin(time * 2 + n.x) * 4,
+          scale: persp,
+          type: n.type
+        };
+      });
+
+      // Draw molecular bonds
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 242, 230, 0.72)';
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = '#38f2e6';
+      ctx.shadowBlur = 10;
+      for (let i = 0; i < 6; i++) {
+        const c1 = projected[i * 2];
+        const c2 = projected[((i + 1) % 6) * 2];
+        const h1 = projected[i * 2 + 1];
+        ctx.beginPath();
+        ctx.moveTo(c1.x, c1.y);
+        ctx.lineTo(c2.x, c2.y);
+        ctx.moveTo(c1.x, c1.y);
+        ctx.lineTo(h1.x, h1.y);
+        ctx.stroke();
+      }
+
+      // Draw glowing atom nodes
+      for (const p of projected) {
+        ctx.fillStyle = p.type === 'C' ? '#f6e29c' : '#38f2e6';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, (p.type === 'C' ? 6 : 4) * p.scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // CHAPTER 4: Blooming 3D Dessert Constellation
+    function renderChapter4(cx, cy) {
+      drawPlateAnchor(cx, cy, '#f6e29c');
+
+      const projected = stars.map(s => {
+        const cosY = Math.cos(time * 0.35);
+        const sinY = Math.sin(time * 0.35);
+        const rx = s.x * cosY - s.z * sinY;
+        const rz = s.x * sinY + s.z * cosY;
+        const persp = 420 / (420 + rz + 160);
+        return {
+          x: cx + rx * persp,
+          y: (cy - 35) + s.y * persp,
+          r: s.size * persp,
+          gold: s.gold,
+          z: rz
+        };
+      });
+
+      // Connect nearby stars into a glowing constellation web
+      ctx.save();
+      ctx.lineWidth = 0.8;
+      for (let i = 0; i < projected.length; i++) {
+        for (let j = i + 1; j < projected.length; j++) {
+          const dist = Math.hypot(projected[i].x - projected[j].x, projected[i].y - projected[j].y);
+          if (dist < 62) {
+            ctx.strokeStyle = `rgba(246, 226, 156, ${(1 - dist / 62) * 0.42})`;
+            ctx.beginPath();
+            ctx.moveTo(projected[i].x, projected[i].y);
+            ctx.lineTo(projected[j].x, projected[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Draw twinkling stars
+      for (const p of projected) {
+        const twinkle = 0.7 + Math.sin(time * 5 + p.x) * 0.3;
+        ctx.fillStyle = p.gold ? `rgba(246, 226, 156, ${twinkle})` : `rgba(255, 255, 255, ${twinkle})`;
+        ctx.shadowColor = p.gold ? '#d4af37' : '#38f2e6';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Tap-to-Ripple Table Interaction
+    canvas.addEventListener('pointerdown', e => {
+      ripples.push({ x: e.clientX, y: e.clientY, r: 8, alpha: 0.9 });
+      if (activeChapter === 0) {
+        // Spawn a mini extra root burst where the guest tapped
+        roots.forEach(r => { r.maxLen = Math.min(r.maxLen + 4, 52); });
+      }
+    });
+
+    function renderRipples() {
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += 3.2;
+        rp.alpha -= 0.022;
+        if (rp.alpha <= 0) {
+          ripples.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.translate(rp.x, rp.y);
+        ctx.scale(1, 0.56);
+        ctx.beginPath();
+        ctx.arc(0, 0, rp.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(246, 226, 156, ${rp.alpha})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Main Render Loop
+    function render() {
+      time += 0.02;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const cx = canvas.width * 0.5;
+      const cy = canvas.height * 0.54;
+
+      if (activeChapter === 0) renderChapter1(cx, cy);
+      else if (activeChapter === 1) renderChapter2(cx, cy);
+      else if (activeChapter === 2) renderChapter3(cx, cy);
+      else if (activeChapter === 3) renderChapter4(cx, cy);
+
+      renderRipples();
+      requestAnimationFrame(render);
+    }
+
+    // Switch Chapters
+    function selectChapter(idx) {
+      activeChapter = idx;
+      const ch = CHAPTERS[idx];
+      chapterBadge.textContent = ch.badge;
+      storyTitle.textContent = ch.title;
+      storyDesc.textContent = ch.desc;
+
+      chapterBtns.forEach((btn, i) => {
+        btn.classList.toggle('active', i === idx);
+        if (i <= idx) btn.classList.add('unlocked');
+      });
+
+      if (idx === 0) initChapterAssets();
+      playChapterChime(ch.freq);
+    }
+
+    chapterBtns.forEach(btn => {
+      btn.addEventListener('click', () => selectChapter(parseInt(btn.dataset.ch, 10)));
+    });
+
+    soundBtn.addEventListener('click', () => {
+      audioEnabled = !audioEnabled;
+      soundBtn.textContent = audioEnabled ? '🔊' : '🔇';
+    });
+
+    // Launch Camera + AR Table
+    async function startLivingTable() {
+      introOverlay.style.opacity = '0';
+      setTimeout(() => { introOverlay.style.display = 'none'; }, 450);
+
+      resize();
+      selectChapter(0);
+      render();
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        cameraFeed.srcObject = stream;
+        await cameraFeed.play();
+      } catch (err) {
+        console.warn('Rear camera unavailable, running in dark wood tabletop preview mode:', err);
+      }
+    }
+
+    startBtn.addEventListener('click', startLivingTable);
+  </script>
+</body>
+</html>
