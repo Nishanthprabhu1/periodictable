@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Periodic Table | Holographic Chef's Table</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --teal-deep: #06181b;
+      --teal-mid: #0e3439;
+      --holo-cyan: #38f2e6;
+      --gold: #d4af37;
+      --gold-light: #f6e29c;
+      --ivory: #f4efe6;
+      --glass: rgba(6, 24, 27, 0.76);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 60%, #103338 0%, #051316 100%);
+      font-family: 'Montserrat', sans-serif;
+      color: var(--ivory);
+    }
+
+    /* Rear Camera Feed */
+    #cameraFeed {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    /* Subtle Cinematic Vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(6, 24, 27, 0.05) 35%, rgba(4, 15, 17, 0.75) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Main Hologram AR Canvas */
+    #holoCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 3;
+      touch-action: none;
+    }
+
+    /* Top Brand Bar */
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      text-align: center;
+      width: 92%;
+      max-width: 520px;
+      pointer-events: none;
+    }
+
+    .top-hud h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1rem, 2.8vw, 1.45rem);
+      letter-spacing: 0.22em;
+      color: var(--gold-light);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    .top-hud p {
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(56, 242, 230, 0.88);
+      margin-top: 3px;
+    }
+
+    /* Course Selector Pills */
+    .course-bar {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 11;
+      display: none;
+      gap: 8px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      backdrop-filter: blur(10px);
+      padding: 6px 8px;
+      border-radius: 999px;
+      max-width: 94vw;
+      overflow-x: auto;
+    }
+
+    .course-pill {
+      background: transparent;
+      border: 1px solid transparent;
+      color: rgba(244, 239, 230, 0.75);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.25s ease;
+    }
+
+    .course-pill.active {
+      background: rgba(212, 175, 55, 0.22);
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+
+    /* Floating AR Info Cards (French Technique & Destiny Farm) */
+    .ar-callouts {
+      position: fixed;
+      right: 14px;
+      top: 132px;
+      z-index: 10;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 190px;
+      pointer-events: none;
+    }
+
+    .callout-card {
+      background: rgba(6, 26, 30, 0.78);
+      border: 1px solid rgba(56, 242, 230, 0.45);
+      border-left: 3px solid var(--gold);
+      backdrop-filter: blur(10px);
+      padding: 9px 11px;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      animation: fadeSlide 0.5s ease;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateX(14px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .callout-label {
+      font-size: 0.58rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--holo-cyan);
+      margin-bottom: 3px;
+    }
+
+    .callout-title {
+      font-family: 'Cinzel', serif;
+      font-size: 0.76rem;
+      color: var(--gold-light);
+      margin-bottom: 2px;
+    }
+
+    .callout-desc {
+      font-size: 0.66rem;
+      line-height: 1.4;
+      color: rgba(244, 239, 230, 0.85);
+    }
+
+    /* Live Chef Subtitles */
+    .subtitle-box {
+      position: fixed;
+      bottom: 92px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 11;
+      width: 90%;
+      max-width: 540px;
+      background: rgba(5, 19, 22, 0.82);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      backdrop-filter: blur(12px);
+      padding: 12px 16px;
+      border-radius: 14px;
+      text-align: center;
+      display: none;
+    }
+
+    .subtitle-speaker {
+      font-family: 'Cinzel', serif;
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .subtitle-text {
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--ivory);
+    }
+
+    /* Bottom Control Dock */
+    .control-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--glass);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      backdrop-filter: blur(14px);
+      padding: 9px 14px;
+      border-radius: 999px;
+      max-width: 95vw;
+      flex-wrap: wrap;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    .btn {
+      font-family: 'Cinzel', serif;
+      background: linear-gradient(135deg, #d4af37, #a67f1d);
+      color: #06181b;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 16px rgba(212, 175, 55, 0.55);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--gold-light);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0.04em;
+    }
+
+    .btn-cyan {
+      background: rgba(56, 242, 230, 0.14);
+      color: var(--holo-cyan);
+      border: 1px solid rgba(56, 242, 230, 0.5);
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 500;
+      text-transform: none;
+    }
+
+    .scale-wrap {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.68rem;
+      color: var(--gold-light);
+      padding: 0 4px;
+    }
+
+    .scale-wrap input[type="range"] {
+      width: 68px;
+      accent-color: var(--gold);
+    }
+
+    /* Intro Splash */
+    #introOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at center, #113c42 0%, #051417 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      transition: opacity 0.45s ease;
+    }
+
+    .holo-icon {
+      width: 88px;
+      height: 88px;
+      margin-bottom: 18px;
+      animation: floatY 3.5s ease-in-out infinite;
+    }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    #introOverlay .eyebrow {
+      font-size: 0.74rem;
+      letter-spacing: 0.25em;
+      color: var(--holo-cyan);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    #introOverlay h2 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.5rem, 4.2vw, 2.3rem);
+      color: var(--gold-light);
+      letter-spacing: 0.16em;
+      margin-bottom: 14px;
+    }
+
+    #introOverlay p {
+      max-width: 440px;
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: rgba(244, 239, 230, 0.85);
+      margin-bottom: 26px;
+    }
+
+    #greenScreenInput {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Intro Overlay -->
+  <div id="introOverlay">
+    <svg class="holo-icon" viewBox="0 0 100 100" fill="none">
+      <polygon points="50,8 86,29 86,71 50,92 14,71 14,29" stroke="#38f2e6" stroke-width="1.8" fill="rgba(56,242,230,0.08)"/>
+      <path d="M36 42 C36 31 64 31 64 42 C68 42 70 48 65 51 L63 60 L37 60 L35 51 C30 48 32 42 36 42 Z" stroke="#f6e29c" stroke-width="2" fill="rgba(212,175,55,0.14)"/>
+      <line x1="36" y1="68" x2="64" y2="68" stroke="#38f2e6" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="50" cy="78" rx="22" ry="5" stroke="#d4af37" stroke-width="1.4" stroke-dasharray="4 3"/>
+    </svg>
+    <div class="eyebrow">The Periodic Table • Ooty</div>
+    <h2>CHEF AT EVERY TABLE</h2>
+    <p>
+      Point your camera at any signature course to summon a <strong>holographic presentation by the Head Chef</strong>—introducing the French technique and fresh herbs harvested this morning from <strong>Destiny Farm</strong>.
+    </p>
+    <button class="btn" id="launchBtn">Launch Plate Scanner</button>
+  </div>
+
+  <!-- Camera & AR Layers -->
+  <video id="cameraFeed" autoplay playsinline muted></video>
+  <div class="vignette"></div>
+  <canvas id="holoCanvas"></canvas>
+
+  <!-- Hidden Green-Screen Video Source for Real Chef Footage -->
+  <video id="chefVideo" playsinline loop crossorigin="anonymous" style="display:none;"></video>
+  <input type="file" id="greenScreenInput" accept="video/mp4,video/webm,video/quicktime" />
+
+  <!-- Top HUD -->
+  <div class="top-hud">
+    <h1>THE PERIODIC TABLE</h1>
+    <p id="modeSubtitle">Align Plate Inside Hexagon to Scan</p>
+  </div>
+
+  <!-- Course Switcher -->
+  <div class="course-bar" id="courseBar">
+    <button class="course-pill active" data-course="0">Course I • Cappelletti</button>
+    <button class="course-pill" data-course="1">Course III • Nilgiri Confit</button>
+    <button class="course-pill" data-course="2">Course V • Alchemy Pudding</button>
+  </div>
+
+  <!-- Floating AR Callouts -->
+  <div class="ar-callouts" id="arCallouts">
+    <div class="callout-card">
+      <div class="callout-label">French Technique</div>
+      <div class="callout-title" id="techTitle">Velouté &amp; Cold Smoke</div>
+      <div class="callout-desc" id="techDesc">Hand-folded pasta infused under a rosemary woodsmoke cloche.</div>
+    </div>
+    <div class="callout-card">
+      <div class="callout-label">Destiny Farm • 6:30 AM</div>
+      <div class="callout-title" id="herbTitle">Wild Thyme &amp; Sage</div>
+      <div class="callout-desc" id="herbDesc">Harvested from our Avalanche estate 22 km away.</div>
+    </div>
+  </div>
+
+  <!-- Chef Subtitles -->
+  <div class="subtitle-box" id="subtitleBox">
+    <div class="subtitle-speaker">Head Chef • Holographic Projection</div>
+    <div class="subtitle-text" id="subtitleText"></div>
+  </div>
+
+  <!-- Control Dock -->
+  <div class="control-dock">
+    <button class="btn" id="scanSummonBtn">Scan Plate &amp; Summon Chef</button>
+    <button class="btn btn-ghost" id="replayVoiceBtn" style="display:none;">🔊 Replay</button>
+    <button class="btn btn-cyan" id="uploadGreenBtn" style="display:none;">🎥 Load Green-Screen Chef</button>
+    <button class="btn btn-ghost" id="fxToggleBtn" style="display:none;">FX: Holo</button>
+    <div class="scale-wrap" id="scaleWrap">
+      <span>Size</span>
+      <input type="range" id="scaleSlider" min="0.6" max="1.6" step="0.05" value="1.0" />
+    </div>
+    <button class="btn btn-ghost" id="rescanBtn" style="display:none;">Rescan</button>
+  </div>
+
+  <script>
+    // Source shortcut protection
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('keydown', e => {
+      if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['I','J','C'].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === 'U')) {
+        e.preventDefault();
+      }
+    });
+
+    const cameraFeed = document.getElementById('cameraFeed');
+    const canvas = document.getElementById('holoCanvas');
+    const ctx = canvas.getContext('2d');
+    const chefVideo = document.getElementById('chefVideo');
+    const greenScreenInput = document.getElementById('greenScreenInput');
+
+    // Offscreen canvas for real-time green-screen chroma keying
+    const keyCanvas = document.createElement('canvas');
+    const keyCtx = keyCanvas.getContext('2d', { willReadFrequently: true });
+
+    // UI Elements
+    const introOverlay = document.getElementById('introOverlay');
+    const launchBtn = document.getElementById('launchBtn');
+    const modeSubtitle = document.getElementById('modeSubtitle');
+    const courseBar = document.getElementById('courseBar');
+    const arCallouts = document.getElementById('arCallouts');
+    const techTitle = document.getElementById('techTitle');
+    const techDesc = document.getElementById('techDesc');
+    const herbTitle = document.getElementById('herbTitle');
+    const herbDesc = document.getElementById('herbDesc');
+    const subtitleBox = document.getElementById('subtitleBox');
+    const subtitleText = document.getElementById('subtitleText');
+
+    const scanSummonBtn = document.getElementById('scanSummonBtn');
+    const replayVoiceBtn = document.getElementById('replayVoiceBtn');
+    const uploadGreenBtn = document.getElementById('uploadGreenBtn');
+    const fxToggleBtn = document.getElementById('fxToggleBtn');
+    const scaleWrap = document.getElementById('scaleWrap');
+    const scaleSlider = document.getElementById('scaleSlider');
+    const rescanBtn = document.getElementById('rescanBtn');
+
+    // Signature Course Data for The Periodic Table
+    const COURSES = [
+      {
+        name: 'Wild Mushroom Cappelletti',
+        techTitle: 'Velouté & Cold Smoke',
+        techDesc: 'Hand-rolled pasta finished with truffle beurre blanc under an aromatic cloche.',
+        herbTitle: 'Smoked Thyme & Micro Sage',
+        herbDesc: 'Picked at 6:30 AM at Destiny Farm, Avalanche.',
+        script: 'Welcome to The Periodic Table. Before you is our Wild Mushroom Cappelletti, finished with a classic French truffle velouté and kissed with cold woodsmoke. The fresh thyme garnishing your plate was harvested this morning at our own Destiny Farm in Avalanche. Enjoy the alchemy.'
+      },
+      {
+        name: 'Herb-Crusted Nilgiri Confit',
+        techTitle: '14-Hour French Confit',
+        techDesc: 'Slow-poached to tender perfection, glazed with black garlic & red wine jus.',
+        herbTitle: 'Wild Pepper & Rosemary',
+        herbDesc: 'Foraged Nilgiri peppercorn paired with estate rosemary.',
+        script: 'For your main course, we have prepared a fourteen-hour French confit, crusted with estate-grown rosemary and cracked wild Nilgiri pepper. Notice how the herbal aromatics balance the richness of the reduction. Bon appétit.'
+      },
+      {
+        name: 'The Periodic Table Pudding',
+        techTitle: 'Warm Soufflé Alchemy',
+        techDesc: 'Molten dark chocolate & artisanal Ooty vanilla bean crème anglaise.',
+        herbTitle: 'Eucalyptus Honey & Mint',
+        herbDesc: 'Drizzled with raw Nilgiri eucalyptus blossom honey.',
+        script: 'To conclude your tasting journey, our signature Periodic Table Pudding. We pair classical French patisserie technique with a delicate drizzle of raw Nilgiri eucalyptus honey and garden mint. Thank you for dining with us in our 150-year-old heritage home.'
+      }
+    ];
+
+    // App State: 'idle' | 'scanning' | 'active'
+    let appState = 'idle';
+    let scanProgress = 0;
+    let activeCourseIdx = 0;
+    let time = 0;
+
+    // Hologram transform (draggable beside physical plate)
+    let holoPos = { x: 0, y: 0, scale: 1.0 };
+    let isDraggingHolo = false;
+    let dragOffset = { x: 0, y: 0 };
+
+    // Green-screen video state
+    let hasCustomVideo = false;
+    let holoFxMode = true; // true = sci-fi cyan/gold hologram, false = natural transparent cutout
+    let isSpeaking = false;
+
+    // Floating holographic particles
+    const particles = Array.from({ length: 42 }, () => ({
+      angle: Math.random() * Math.PI * 2,
+      radius: Math.random() * 70,
+      y: Math.random() * 240,
+      speed: 0.4 + Math.random() * 1.1,
+      size: 1.2 + Math.random() * 2.2
+    }));
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      if (holoPos.x === 0) {
+        // Default position: slightly left of center so it stands right beside a centered plate
+        holoPos.x = canvas.width * (canvas.width > 600 ? 0.36 : 0.44);
+        holoPos.y = canvas.height * 0.68;
+      }
+    }
+    window.addEventListener('resize', resize);
+
+    function drawHexagon(x, y, r, rot = 0) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = rot + (i * Math.PI) / 3;
+        const px = x + r * Math.cos(a);
+        const py = y + r * Math.sin(a);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    // Speech Synthesis for the Head Chef
+    function speakCourse(index) {
+      const course = COURSES[index];
+      techTitle.textContent = course.techTitle;
+      techDesc.textContent = course.techDesc;
+      herbTitle.textContent = course.herbTitle;
+      herbDesc.textContent = course.herbDesc;
+      subtitleText.textContent = `"${course.script}"`;
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(course.script);
+        utter.rate = 0.94;
+        utter.pitch = 0.92;
+        utter.onstart = () => { isSpeaking = true; };
+        utter.onend = () => { isSpeaking = false; };
+        utter.onerror = () => { isSpeaking = false; };
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    // Trigger Plate Scan -> Hologram Summon
+    function startPlateScan() {
+      if (appState === 'scanning') return;
+      appState = 'scanning';
+      scanProgress = 0;
+      scanSummonBtn.style.display = 'none';
+      modeSubtitle.textContent = 'Analyzing Plate Geometry & Course...';
+    }
+
+    function activateHologram() {
+      appState = 'active';
+      modeSubtitle.textContent = 'Drag Hologram to Position Beside Plate';
+      courseBar.style.display = 'flex';
+      arCallouts.style.display = 'flex';
+      subtitleBox.style.display = 'block';
+      replayVoiceBtn.style.display = 'inline-block';
+      uploadGreenBtn.style.display = 'inline-block';
+      fxToggleBtn.style.display = 'inline-block';
+      scaleWrap.style.display = 'flex';
+      rescanBtn.style.display = 'inline-block';
+      speakCourse(activeCourseIdx);
+    }
+
+    function resetToScanner() {
+      appState = 'idle';
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      isSpeaking = false;
+      modeSubtitle.textContent = 'Align Plate Inside Hexagon to Scan';
+      courseBar.style.display = 'none';
+      arCallouts.style.display = 'none';
+      subtitleBox.style.display = 'none';
+      replayVoiceBtn.style.display = 'none';
+      uploadGreenBtn.style.display = 'none';
+      fxToggleBtn.style.display = 'none';
+      scaleWrap.style.display = 'none';
+      rescanBtn.style.display = 'none';
+      scanSummonBtn.style.display = 'inline-block';
+    }
+
+    // Course switcher
+    document.querySelectorAll('.course-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.course-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeCourseIdx = parseInt(btn.dataset.course, 10);
+        speakCourse(activeCourseIdx);
+      });
+    });
+
+    scanSummonBtn.addEventListener('click', startPlateScan);
+    replayVoiceBtn.addEventListener('click', () => {
+      if (hasCustomVideo) {
+        chefVideo.currentTime = 0;
+        chefVideo.play();
+      } else {
+        speakCourse(activeCourseIdx);
+      }
+    });
+    rescanBtn.addEventListener('click', resetToScanner);
+    scaleSlider.addEventListener('input', e => { holoPos.scale = parseFloat(e.target.value); });
+
+    fxToggleBtn.addEventListener('click', () => {
+      holoFxMode = !holoFxMode;
+      fxToggleBtn.textContent = holoFxMode ? 'FX: Holo' : 'FX: Real';
+    });
+
+    // Load Real Green-Screen Video
+    uploadGreenBtn.addEventListener('click', () => greenScreenInput.click());
+    greenScreenInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      chefVideo.src = url;
+      chefVideo.muted = false;
+      chefVideo.play().then(() => {
+        hasCustomVideo = true;
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        subtitleText.textContent = 'Live Green-Screen Chef Hologram Active (Chroma-Key Enabled)';
+      }).catch(err => console.warn('Video play error:', err));
+    });
+
+    // Drag to reposition hologram beside the real plate
+    canvas.addEventListener('pointerdown', e => {
+      if (appState !== 'active') return;
+      const dx = e.clientX - holoPos.x;
+      const dy = e.clientY - (holoPos.y - 120 * holoPos.scale);
+      if (Math.hypot(dx, dy) < 160 * holoPos.scale) {
+        isDraggingHolo = true;
+        dragOffset.x = e.clientX - holoPos.x;
+        dragOffset.y = e.clientY - holoPos.y;
+      }
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!isDraggingHolo) return;
+      holoPos.x = e.clientX - dragOffset.x;
+      holoPos.y = e.clientY - dragOffset.y;
+    });
+    window.addEventListener('pointerup', () => { isDraggingHolo = false; });
+
+    // Real-Time Green-Screen Chroma-Key Renderer
+    function drawChromaKeyChef(baseX, baseY, scale) {
+      if (chefVideo.readyState < 2) return;
+
+      const targetW = 240;
+      const aspect = chefVideo.videoHeight / (chefVideo.videoWidth || 1);
+      const targetH = Math.round(targetW * aspect);
+
+      if (keyCanvas.width !== targetW || keyCanvas.height !== targetH) {
+        keyCanvas.width = targetW;
+        keyCanvas.height = targetH;
+      }
+
+      keyCtx.drawImage(chefVideo, 0, 0, targetW, targetH);
+      const frame = keyCtx.getImageData(0, 0, targetW, targetH);
+      const d = frame.data;
+
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        // Green-screen detection with soft spill suppression
+        if (g > 90 && g > r * 1.25 && g > b * 1.25) {
+          d[i + 3] = 0;
+        } else if (holoFxMode) {
+          // Apply volumetric cyan/gold hologram tint
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          d[i] = Math.min(255, luma * 0.45 + 35);
+          d[i + 1] = Math.min(255, luma * 0.98 + 45);
+          d[i + 2] = Math.min(255, luma * 0.95 + 55);
+          d[i + 3] = Math.round(d[i + 3] * 0.88);
+        }
+      }
+      keyCtx.putImageData(frame, 0, 0);
+
+      const drawW = 260 * scale;
+      const drawH = drawW * aspect;
+
+      ctx.save();
+      if (holoFxMode) {
+        ctx.shadowColor = '#38f2e6';
+        ctx.shadowBlur = 18;
+      }
+      ctx.drawImage(keyCanvas, baseX - drawW / 2, baseY - drawH - 8 * scale, drawW, drawH);
+
+      // Subtle scanlines over the keyed chef
+      if (holoFxMode) {
+        ctx.fillStyle = 'rgba(6, 24, 27, 0.24)';
+        for (let y = baseY - drawH; y < baseY; y += 5) {
+          ctx.fillRect(baseX - drawW / 2, y + ((time * 25) % 5), drawW, 1.5);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Built-In Volumetric Holographic Head Chef (Zero-Asset Demo Mode)
+    function drawSimulatedHoloChef(baseX, baseY, scale) {
+      const breathe = Math.sin(time * 2.2) * 3 * scale;
+      const gesture = isSpeaking ? Math.sin(time * 6.5) * 8 * scale : Math.sin(time * 1.4) * 2 * scale;
+      const glitchX = Math.random() > 0.97 ? (Math.random() - 0.5) * 6 : 0;
+
+      ctx.save();
+      ctx.translate(baseX + glitchX, baseY);
+      ctx.scale(scale, scale);
+
+      // Volumetric Upward Light Cone
+      const beamGrad = ctx.createLinearGradient(0, 0, 0, -250);
+      beamGrad.addColorStop(0, 'rgba(56, 242, 230, 0.28)');
+      beamGrad.addColorStop(0.6, 'rgba(56, 242, 230, 0.08)');
+      beamGrad.addColorStop(1, 'rgba(56, 242, 230, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(-48, 0);
+      ctx.lineTo(-92, -255);
+      ctx.lineTo(92, -255);
+      ctx.lineTo(48, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Chef Torso / Double-Breasted Jacket
+      const bodyGrad = ctx.createLinearGradient(0, -165, 0, -10);
+      bodyGrad.addColorStop(0, 'rgba(56, 242, 230, 0.72)');
+      bodyGrad.addColorStop(0.75, 'rgba(56, 242, 230, 0.32)');
+      bodyGrad.addColorStop(1, 'rgba(56, 242, 230, 0.02)');
+
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = 'rgba(246, 226, 156, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = '#38f2e6';
+      ctx.shadowBlur = 16;
+
+      ctx.beginPath();
+      ctx.moveTo(-44, -14);
+      ctx.quadraticCurveTo(-50, -90, -56, -135 + breathe);
+      ctx.quadraticCurveTo(-30, -155 + breathe, 0, -152 + breathe);
+      ctx.quadraticCurveTo(30, -155 + breathe, 56, -135 + breathe);
+      ctx.quadraticCurveTo(50, -90, 44, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Gesturing Right Arm (presenting the dish)
+      ctx.beginPath();
+      ctx.moveTo(48, -125 + breathe);
+      ctx.quadraticCurveTo(78, -105 + gesture * 0.5, 84, -84 + gesture);
+      ctx.strokeStyle = 'rgba(56, 242, 230, 0.85)';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Chef Jacket Double Buttons
+      ctx.fillStyle = '#f6e29c';
+      for (let row = 0; row < 3; row++) {
+        ctx.beginPath();
+        ctx.arc(-10, -122 + row * 20 + breathe, 2.2, 0, Math.PI * 2);
+        ctx.arc(10, -122 + row * 20 + breathe, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Head
+      ctx.beginPath();
+      ctx.arc(0, -182 + breathe, 22, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 242, 230, 0.48)';
+      ctx.fill();
+      ctx.strokeStyle = '#38f2e6';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Iconic Tall French Chef Toque (Hat)
+      ctx.beginPath();
+      ctx.moveTo(-21, -200 + breathe);
+      ctx.lineTo(-24, -225 + breathe);
+      ctx.bezierCurveTo(-36, -245 + breathe, -12, -264 + breathe, 0, -256 + breathe);
+      ctx.bezierCurveTo(12, -264 + breathe, 36, -245 + breathe, 24, -225 + breathe);
+      ctx.lineTo(21, -200 + breathe);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(246, 226, 156, 0.38)';
+      ctx.fill();
+      ctx.strokeStyle = '#f6e29c';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Voice-Reactive Holographic Audio Ring around Chef
+      if (isSpeaking) {
+        const waveR = 32 + Math.sin(time * 14) * 5;
+        ctx.beginPath();
+        ctx.arc(0, -182 + breathe, waveR, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Holographic Horizontal Scanlines
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(6, 24, 27, 0.35)';
+      for (let y = -265; y < 0; y += 5) {
+        ctx.fillRect(-95, y + ((time * 22) % 5), 190, 1.6);
+      }
+
+      ctx.restore();
+    }
+
+    // Draw Glowing Hexagonal Projection Emitter Base
+    function drawEmitterBase(x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale * 0.34); // Perspective foreshortening for tabletop look
+
+      // Outer glowing ring
+      drawHexagon(0, 0, 74, time * 0.4);
+      ctx.strokeStyle = '#38f2e6';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#38f2e6';
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = 'rgba(56, 242, 230, 0.14)';
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner gold benzene ring
+      drawHexagon(0, 0, 50, -time * 0.6);
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Rising Holographic Particles
+      for (const p of particles) {
+        p.y += p.speed;
+        if (p.y > 240) p.y = 0;
+        const px = x + Math.cos(p.angle + time * 0.6) * p.radius * scale;
+        const py = y - p.y * scale;
+        const alpha = 1 - p.y / 240;
+        ctx.fillStyle = p.size > 2.3 ? `rgba(246, 226, 156, ${alpha * 0.85})` : `rgba(56, 242, 230, ${alpha * 0.8})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Main Render Loop
+    function render() {
+      time += 0.025;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      if (appState === 'idle' || appState === 'scanning') {
+        // Plate Alignment Reticle
+        const r = Math.min(canvas.width, canvas.height) * 0.28;
+
+        ctx.save();
+        drawHexagon(cx, cy, r, time * 0.2);
+        ctx.strokeStyle = appState === 'scanning' ? '#38f2e6' : 'rgba(212, 175, 55, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Inner circular plate guide
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(246, 226, 156, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Laser Scan Sweep Animation
+        if (appState === 'scanning') {
+          scanProgress += 0.022;
+          const sweepY = cy - r + scanProgress * (r * 2);
+          ctx.beginPath();
+          ctx.moveTo(cx - r, sweepY);
+          ctx.lineTo(cx + r, sweepY);
+          ctx.strokeStyle = '#38f2e6';
+          ctx.lineWidth = 3;
+          ctx.shadowColor = '#38f2e6';
+          ctx.shadowBlur = 18;
+          ctx.stroke();
+
+          ctx.fillStyle = '#38f2e6';
+          ctx.font = '600 12px Montserrat, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`LOCKING COURSE... ${Math.min(100, Math.round(scanProgress * 100))}%`, cx, cy + r + 26);
+
+          if (scanProgress >= 1) {
+            activateHologram();
+          }
+        }
+        ctx.restore();
+      } else if (appState === 'active') {
+        drawEmitterBase(holoPos.x, holoPos.y, holoPos.scale);
+        if (hasCustomVideo) {
+          drawChromaKeyChef(holoPos.x, holoPos.y, holoPos.scale);
+        } else {
+          drawSimulatedHoloChef(holoPos.x, holoPos.y, holoPos.scale);
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // Start Rear Camera
+    async function launchExperience() {
+      introOverlay.style.opacity = '0';
+      setTimeout(() => { introOverlay.style.display = 'none'; }, 450);
+
+      resize();
+      render();
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        cameraFeed.srcObject = stream;
+        await cameraFeed.play();
+      } catch (err) {
+        console.warn('Rear camera unavailable, running in tabletop studio preview mode:', err);
+      }
+    }
+
+    launchBtn.addEventListener('click', launchExperience);
+  </script>
+</body>
+</html>
